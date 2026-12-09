@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Práctica de teclado</title>
+<style>
+  :root { --fondo:#f3f6f4; --tinta:#1d2b26; --suave:#5d6f68; --linea:#cbd6d0; --acento:#0b6b50; --mal:#b3261e; --papel:#fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fondo:#14201c; --tinta:#e6efea; --suave:#9db0a8; --linea:#34463f; --acento:#5fcfa8; --mal:#ff9088; --papel:#1c2b26; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fondo); color:var(--tinta); font:18px/1.5 system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:40px 20px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0 0 4px; }
+  .intro { color:var(--suave); margin:0 0 28px; }
+  .controles { display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin-bottom:20px; }
+  label { display:block; font-size:.9rem; color:var(--suave); }
+  select, button, textarea { font:inherit; color:inherit; border:1px solid var(--linea); border-radius:8px; background:var(--papel); }
+  select, button { padding:8px 14px; min-height:44px; }
+  button { cursor:pointer; }
+  :focus-visible { outline:3px solid var(--acento); outline-offset:2px; }
+  #muestra { font:1.35rem/1.8 ui-monospace, Consolas, monospace; background:var(--papel); border:1px solid var(--linea); border-radius:8px; padding:20px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .bien { color:var(--acento); }
+  .mal { color:var(--mal); text-decoration:underline; text-decoration-thickness:2px; }
+  .actual { box-shadow:inset 0 -3px var(--acento); }
+  textarea { width:100%; margin-top:4px; padding:14px; font-family:ui-monospace, Consolas, monospace; resize:vertical; }
+  .campo { margin-top:16px; }
+  dl { display:flex; gap:36px; margin:20px 0 0; flex-wrap:wrap; }
+  dt { font-size:.9rem; color:var(--suave); }
+  dd { margin:0; font-size:1.7rem; font-variant-numeric:tabular-nums; }
+  #resultado { min-height:3em; font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Práctica de teclado</h1>
+  <p class="intro">Copia el texto. El tiempo empieza con la primera tecla.</p>
+
+  <div class="controles">
+    <div>
+      <label for="nivel">Nivel</label>
+      <select id="nivel">
+        <option value="basico">Básico: fila central</option>
+        <option value="medio">Medio: frases cortas</option>
+        <option value="avanzado">Avanzado: acentos y números</option>
+      </select>
+    </div>
+    <button id="otro" type="button">Otro texto</button>
+  </div>
+
+  <div id="muestra"></div>
+  <div class="campo">
+    <label for="entrada">Escribe aquí</label>
+    <textarea id="entrada" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+  </div>
+
+  <dl>
+    <div><dt>Palabras por minuto</dt><dd id="ppm">0</dd></div>
+    <div><dt>Precisión</dt><dd id="precision">100%</dd></div>
+    <div><dt>Tiempo</dt><dd id="tiempo">0 s</dd></div>
+  </dl>
+  <p id="resultado" role="status"></p>
+</main>
+
+<script>
+const TEXTOS = {
+  basico: [
+    "asdf jklñ asdf jklñ fdsa ñlkj",
+    "sala dala falda salsa alfalfa",
+    "la sala da a la falda",
+    "las hadas hallaban algas"
+  ],
+  medio: [
+    "el teclado se aprende con calma y sin mirar las manos",
+    "guarda tu trabajo antes de apagar la computadora",
+    "una carpeta ordenada ahorra mucho tiempo",
+    "copia y pega el texto en un documento nuevo"
+  ],
+  avanzado: [
+    "¿Cuánto cuestan 25 copias? Son $50.00, más 3 engargolados.",
+    "La reunión será el miércoles 14, a las 9:30 de la mañana.",
+    "Usa Ctrl + C para copiar y Ctrl + V para pegar; es más rápido.",
+    "María imprimió 120 páginas: 80 en negro y 40 a color."
+  ]
+};
+
+const $ = id => document.getElementById(id);
+let texto = "", inicio = null, reloj = null, teclas = 0, errores = 0, previo = "";
+
+function nuevoTexto() {
+  const opciones = TEXTOS[$("nivel").value].filter(t => t !== texto);
+  texto = opciones[Math.floor(Math.random() * opciones.length)];
+  clearInterval(reloj);
+  inicio = null; teclas = 0; errores = 0; previo = "";
+  $("entrada").value = "";
+  $("entrada").readOnly = false;
+  $("resultado").textContent = "";
+  pintar();
+  medir();
+}
+
+function pintar() {
+  const escrito = $("entrada").value;
+  $("muestra").replaceChildren(...[...texto].map((letra, i) => {
+    const s = document.createElement("span");
+    s.textContent = letra;
+    if (i < escrito.length) s.className = escrito[i] === letra ? "bien" : "mal";
+    else if (i === escrito.length) s.className = "actual";
+    return s;
+  }));
+}
+
+function medir() {
+  const segundos = inicio ? (performance.now() - inicio) / 1000 : 0;
+  const escrito = $("entrada").value;
+  const aciertos = [...escrito].filter((c, i) => c === texto[i]).length;
+  // Una "palabra" equivale a 5 caracteres, la medida usual en mecanografía.
+  $("ppm").textContent = segundos >= 1 ? Math.round(aciertos / 5 / (segundos / 60)) : 0;
+  $("precision").textContent = (teclas ? Math.round((teclas - errores) / teclas * 100) : 100) + "%";
+  $("tiempo").textContent = Math.floor(segundos) + " s";
+}
+
+function alEscribir(e) {
+  // Con teclado en español, el acento llega en dos pasos: se espera a que termine.
+  if (e.isComposing) return;
+  const entrada = $("entrada");
+  if (entrada.value.length > texto.length) entrada.value = entrada.value.slice(0, texto.length);
+  const escrito = entrada.value;
+  if (!inicio && escrito) {
+    inicio = performance.now();
+    reloj = setInterval(medir, 250);
+  }
+  for (let i = previo.length; i < escrito.length; i++) {
+    teclas++;
+    if (escrito[i] !== texto[i]) errores++;
+  }
+  previo = escrito;
+  pintar();
+  medir();
+  if (escrito === texto) {
+    clearInterval(reloj);
+    entrada.readOnly = true;
+    $("resultado").textContent =
+      `Terminaste: ${$("ppm").textContent} palabras por minuto con ${$("precision").textContent} de precisión.`;
+  } else {
+    $("resultado").textContent = escrito.length === texto.length
+      ? "Corrige las letras subrayadas para terminar." : "";
+  }
+}
+
+$("entrada").addEventListener("input", alEscribir);
+$("entrada").addEventListener("compositionend", () => alEscribir({ isComposing: false }));
+$("entrada").addEventListener("paste", e => e.preventDefault());
+$("nivel").addEventListener("change", nuevoTexto);
+$("otro").addEventListener("click", () => { nuevoTexto(); $("entrada").focus(); });
+nuevoTexto();
+</script>
+</body>
+</html>
